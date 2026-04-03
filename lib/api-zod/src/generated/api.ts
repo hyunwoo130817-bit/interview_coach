@@ -8,9 +8,327 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
+});
+
+/**
+ * @summary List all interview sessions
+ */
+export const ListSessionsResponseItem = zod.object({
+  id: zod.number(),
+  schoolType: zod.string(),
+  interviewMode: zod.string().nullable(),
+  timeLimitMinutes: zod.number().nullable(),
+  status: zod.string(),
+  totalQuestions: zod.number(),
+  answeredCount: zod.number(),
+  selfIntroText: zod.string().nullable(),
+  overallFeedback: zod.string().nullable(),
+  overallScore: zod.number().nullable(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListSessionsResponse = zod.array(ListSessionsResponseItem);
+
+/**
+ * @summary Create a new interview session
+ */
+export const CreateSessionBody = zod.object({
+  schoolType: zod.string().describe("과학고 | 자사고 | 외고·국제고"),
+  questionCount: zod
+    .number()
+    .optional()
+    .describe("Number of questions to select (default 10)"),
+});
+
+/**
+ * @summary Get a session with its questions and answers
+ */
+export const GetSessionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetSessionResponse = zod.object({
+  id: zod.number(),
+  schoolType: zod.string(),
+  interviewMode: zod.string().nullable(),
+  timeLimitMinutes: zod.number().nullable(),
+  status: zod.string(),
+  totalQuestions: zod.number(),
+  answeredCount: zod.number(),
+  selfIntroText: zod.string().nullable(),
+  overallFeedback: zod.string().nullable(),
+  overallScore: zod.number().nullable(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  questions: zod.array(
+    zod.object({
+      id: zod.number(),
+      sessionId: zod.number(),
+      text: zod.string(),
+      category: zod.string(),
+      difficulty: zod.string(),
+      orderIndex: zod.number(),
+      isPersonalized: zod.boolean(),
+      followupText: zod.string().nullable(),
+      answer: zod.union([
+        zod.object({
+          id: zod.number(),
+          questionId: zod.number(),
+          transcription: zod.string().nullable(),
+          feedback: zod.string().nullable(),
+          score: zod.number().nullable(),
+          createdAt: zod.coerce.date(),
+        }),
+        zod.null(),
+      ]),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Delete a session
+ */
+export const DeleteSessionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Start a session (assigns random interview mode and loads questions)
+ */
+export const StartSessionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const StartSessionResponse = zod.object({
+  id: zod.number(),
+  schoolType: zod.string(),
+  interviewMode: zod.string().nullable(),
+  timeLimitMinutes: zod.number().nullable(),
+  status: zod.string(),
+  totalQuestions: zod.number(),
+  answeredCount: zod.number(),
+  selfIntroText: zod.string().nullable(),
+  overallFeedback: zod.string().nullable(),
+  overallScore: zod.number().nullable(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  questions: zod.array(
+    zod.object({
+      id: zod.number(),
+      sessionId: zod.number(),
+      text: zod.string(),
+      category: zod.string(),
+      difficulty: zod.string(),
+      orderIndex: zod.number(),
+      isPersonalized: zod.boolean(),
+      followupText: zod.string().nullable(),
+      answer: zod.union([
+        zod.object({
+          id: zod.number(),
+          questionId: zod.number(),
+          transcription: zod.string().nullable(),
+          feedback: zod.string().nullable(),
+          score: zod.number().nullable(),
+          createdAt: zod.coerce.date(),
+        }),
+        zod.null(),
+      ]),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Mark a session as complete
+ */
+export const CompleteSessionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CompleteSessionResponse = zod.object({
+  id: zod.number(),
+  schoolType: zod.string(),
+  interviewMode: zod.string().nullable(),
+  timeLimitMinutes: zod.number().nullable(),
+  status: zod.string(),
+  totalQuestions: zod.number(),
+  answeredCount: zod.number(),
+  selfIntroText: zod.string().nullable(),
+  overallFeedback: zod.string().nullable(),
+  overallScore: zod.number().nullable(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Upload 자기소개서 document for a session
+ */
+export const UploadDocumentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UploadDocumentBody = zod.object({
+  text: zod.string().describe("Extracted text from 자기소개서"),
+});
+
+export const UploadDocumentResponse = zod.object({
+  personalizedQuestions: zod.number(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Get all questions for a session
+ */
+export const GetSessionQuestionsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetSessionQuestionsResponseItem = zod.object({
+  id: zod.number(),
+  sessionId: zod.number(),
+  text: zod.string(),
+  category: zod.string(),
+  difficulty: zod.string(),
+  orderIndex: zod.number(),
+  isPersonalized: zod.boolean(),
+  followupText: zod.string().nullable(),
+  answer: zod.union([
+    zod.object({
+      id: zod.number(),
+      questionId: zod.number(),
+      transcription: zod.string().nullable(),
+      feedback: zod.string().nullable(),
+      score: zod.number().nullable(),
+      createdAt: zod.coerce.date(),
+    }),
+    zod.null(),
+  ]),
+  createdAt: zod.coerce.date(),
+});
+export const GetSessionQuestionsResponse = zod.array(
+  GetSessionQuestionsResponseItem,
+);
+
+/**
+ * @summary Generate TTS audio for a question text (returns SSE stream)
+ */
+export const SpeakQuestionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SpeakQuestionBody = zod.object({
+  text: zod.string(),
+});
+
+export const SpeakQuestionResponse = zod.object({
+  audio: zod.string().describe("Base64 encoded audio"),
+});
+
+/**
+ * @summary Save an answer to a question
+ */
+export const SaveAnswerParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SaveAnswerBody = zod.object({
+  transcription: zod.string(),
+});
+
+export const SaveAnswerResponse = zod.object({
+  id: zod.number(),
+  questionId: zod.number(),
+  transcription: zod.string().nullable(),
+  feedback: zod.string().nullable(),
+  score: zod.number().nullable(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Generate a follow-up question based on the answer (SSE stream)
+ */
+export const GenerateFollowupParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Generate comprehensive AI feedback for completed session (SSE stream)
+ */
+export const GenerateSessionFeedbackParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Get stored feedback for a session
+ */
+export const GetSessionFeedbackParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetSessionFeedbackResponse = zod.object({
+  overallFeedback: zod.string().nullable(),
+  overallScore: zod.number().nullable(),
+  questionFeedbacks: zod.array(
+    zod.object({
+      questionId: zod.number(),
+      questionText: zod.string(),
+      transcription: zod.string().nullable(),
+      feedback: zod.string().nullable(),
+      score: zod.number().nullable(),
+    }),
+  ),
+});
+
+/**
+ * @summary Get all questions from the question bank (filtered by school type)
+ */
+export const GetQuestionBankQueryParams = zod.object({
+  schoolType: zod.coerce.string().optional(),
+});
+
+export const GetQuestionBankResponseItem = zod.object({
+  id: zod.number(),
+  schoolType: zod.string(),
+  category: zod.string(),
+  difficulty: zod.string(),
+  text: zod.string(),
+});
+export const GetQuestionBankResponse = zod.array(GetQuestionBankResponseItem);
+
+/**
+ * @summary Get overall dashboard summary
+ */
+export const GetDashboardSummaryResponse = zod.object({
+  totalSessions: zod.number(),
+  completedSessions: zod.number(),
+  totalQuestionsAnswered: zod.number(),
+  averageScore: zod.number().nullable(),
+  recentSessions: zod.array(
+    zod.object({
+      id: zod.number(),
+      schoolType: zod.string(),
+      interviewMode: zod.string().nullable(),
+      timeLimitMinutes: zod.number().nullable(),
+      status: zod.string(),
+      totalQuestions: zod.number(),
+      answeredCount: zod.number(),
+      selfIntroText: zod.string().nullable(),
+      overallFeedback: zod.string().nullable(),
+      overallScore: zod.number().nullable(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+  schoolTypeBreakdown: zod.array(
+    zod.object({
+      schoolType: zod.string(),
+      count: zod.number(),
+      averageScore: zod.number().nullable(),
+    }),
+  ),
 });

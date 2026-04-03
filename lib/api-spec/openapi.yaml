@@ -10,13 +10,18 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: sessions
+    description: Interview session operations
+  - name: questions
+    description: Interview question operations
+  - name: ai
+    description: AI-powered operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +29,328 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: List all interview sessions
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Session"
+    post:
+      operationId: createSession
+      tags: [sessions]
+      summary: Create a new interview session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSessionBody"
+      responses:
+        "201":
+          description: Created session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+
+  /sessions/{id}:
+    get:
+      operationId: getSession
+      tags: [sessions]
+      summary: Get a session with its questions and answers
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Session detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteSession
+      tags: [sessions]
+      summary: Delete a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sessions/{id}/start:
+    post:
+      operationId: startSession
+      tags: [sessions]
+      summary: Start a session (assigns random interview mode and loads questions)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Session started with assigned mode and questions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sessions/{id}/complete:
+    post:
+      operationId: completeSession
+      tags: [sessions]
+      summary: Mark a session as complete
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Session completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+
+  /sessions/{id}/upload-document:
+    post:
+      operationId: uploadDocument
+      tags: [sessions]
+      summary: Upload 자기소개서 document for a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadDocumentBody"
+      responses:
+        "200":
+          description: Document analyzed and personalized questions added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadDocumentResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sessions/{id}/questions:
+    get:
+      operationId: getSessionQuestions
+      tags: [questions]
+      summary: Get all questions for a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of questions with answers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QuestionWithAnswer"
+
+  /sessions/{id}/tts:
+    post:
+      operationId: speakQuestion
+      tags: [ai]
+      summary: Generate TTS audio for a question text (returns SSE stream)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpeakQuestionBody"
+      responses:
+        "200":
+          description: Base64 audio
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpeakQuestionResponse"
+
+  /questions/{id}/answer:
+    post:
+      operationId: saveAnswer
+      tags: [questions]
+      summary: Save an answer to a question
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveAnswerBody"
+      responses:
+        "200":
+          description: Saved answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Answer"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /questions/{id}/followup:
+    post:
+      operationId: generateFollowup
+      tags: [ai]
+      summary: Generate a follow-up question based on the answer (SSE stream)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: SSE stream with follow-up question text
+          content:
+            text/event-stream: {}
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sessions/{id}/feedback:
+    post:
+      operationId: generateSessionFeedback
+      tags: [ai]
+      summary: Generate comprehensive AI feedback for completed session (SSE stream)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: SSE stream of feedback
+          content:
+            text/event-stream: {}
+
+  /sessions/{id}/feedback-result:
+    get:
+      operationId: getSessionFeedback
+      tags: [sessions]
+      summary: Get stored feedback for a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Feedback result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackResult"
+
+  /question-bank:
+    get:
+      operationId: getQuestionBank
+      tags: [questions]
+      summary: Get all questions from the question bank (filtered by school type)
+      parameters:
+        - name: schoolType
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Questions from bank
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BankQuestion"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [sessions]
+      summary: Get overall dashboard summary
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +361,317 @@ components:
       required:
         - status
 
+    Session:
+      type: object
+      properties:
+        id:
+          type: integer
+        schoolType:
+          type: string
+        interviewMode:
+          type: ["string", "null"]
+        timeLimitMinutes:
+          type: ["integer", "null"]
+        status:
+          type: string
+        totalQuestions:
+          type: integer
+        answeredCount:
+          type: integer
+        selfIntroText:
+          type: ["string", "null"]
+        overallFeedback:
+          type: ["string", "null"]
+        overallScore:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - schoolType
+        - interviewMode
+        - timeLimitMinutes
+        - status
+        - totalQuestions
+        - answeredCount
+        - selfIntroText
+        - overallFeedback
+        - overallScore
+        - createdAt
+        - updatedAt
+
+    CreateSessionBody:
+      type: object
+      properties:
+        schoolType:
+          type: string
+          description: "과학고 | 자사고 | 외고·국제고"
+        questionCount:
+          type: integer
+          description: Number of questions to select (default 10)
+      required:
+        - schoolType
+
+    SessionDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        schoolType:
+          type: string
+        interviewMode:
+          type: ["string", "null"]
+        timeLimitMinutes:
+          type: ["integer", "null"]
+        status:
+          type: string
+        totalQuestions:
+          type: integer
+        answeredCount:
+          type: integer
+        selfIntroText:
+          type: ["string", "null"]
+        overallFeedback:
+          type: ["string", "null"]
+        overallScore:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionWithAnswer"
+      required:
+        - id
+        - schoolType
+        - interviewMode
+        - timeLimitMinutes
+        - status
+        - totalQuestions
+        - answeredCount
+        - selfIntroText
+        - overallFeedback
+        - overallScore
+        - createdAt
+        - updatedAt
+        - questions
+
+    QuestionWithAnswer:
+      type: object
+      properties:
+        id:
+          type: integer
+        sessionId:
+          type: integer
+        text:
+          type: string
+        category:
+          type: string
+        difficulty:
+          type: string
+        orderIndex:
+          type: integer
+        isPersonalized:
+          type: boolean
+        followupText:
+          type: ["string", "null"]
+        answer:
+          oneOf:
+            - $ref: "#/components/schemas/Answer"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - sessionId
+        - text
+        - category
+        - difficulty
+        - orderIndex
+        - isPersonalized
+        - followupText
+        - answer
+        - createdAt
+
+    Answer:
+      type: object
+      properties:
+        id:
+          type: integer
+        questionId:
+          type: integer
+        transcription:
+          type: ["string", "null"]
+        feedback:
+          type: ["string", "null"]
+        score:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - questionId
+        - transcription
+        - feedback
+        - score
+        - createdAt
+
+    SaveAnswerBody:
+      type: object
+      properties:
+        transcription:
+          type: string
+      required:
+        - transcription
+
+    UploadDocumentBody:
+      type: object
+      properties:
+        text:
+          type: string
+          description: Extracted text from 자기소개서
+      required:
+        - text
+
+    UploadDocumentResponse:
+      type: object
+      properties:
+        personalizedQuestions:
+          type: integer
+        message:
+          type: string
+      required:
+        - personalizedQuestions
+        - message
+
+    SpeakQuestionBody:
+      type: object
+      properties:
+        text:
+          type: string
+      required:
+        - text
+
+    SpeakQuestionResponse:
+      type: object
+      properties:
+        audio:
+          type: string
+          description: Base64 encoded audio
+      required:
+        - audio
+
+    BankQuestion:
+      type: object
+      properties:
+        id:
+          type: integer
+        schoolType:
+          type: string
+        category:
+          type: string
+        difficulty:
+          type: string
+        text:
+          type: string
+      required:
+        - id
+        - schoolType
+        - category
+        - difficulty
+        - text
+
+    FeedbackResult:
+      type: object
+      properties:
+        overallFeedback:
+          type: ["string", "null"]
+        overallScore:
+          type: ["integer", "null"]
+        questionFeedbacks:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionFeedback"
+      required:
+        - overallFeedback
+        - overallScore
+        - questionFeedbacks
+
+    QuestionFeedback:
+      type: object
+      properties:
+        questionId:
+          type: integer
+        questionText:
+          type: string
+        transcription:
+          type: ["string", "null"]
+        feedback:
+          type: ["string", "null"]
+        score:
+          type: ["integer", "null"]
+      required:
+        - questionId
+        - questionText
+        - transcription
+        - feedback
+        - score
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalSessions:
+          type: integer
+        completedSessions:
+          type: integer
+        totalQuestionsAnswered:
+          type: integer
+        averageScore:
+          type: ["number", "null"]
+        recentSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Session"
+        schoolTypeBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/SchoolTypeStat"
+      required:
+        - totalSessions
+        - completedSessions
+        - totalQuestionsAnswered
+        - averageScore
+        - recentSessions
+        - schoolTypeBreakdown
+
+    SchoolTypeStat:
+      type: object
+      properties:
+        schoolType:
+          type: string
+        count:
+          type: integer
+        averageScore:
+          type: ["number", "null"]
+      required:
+        - schoolType
+        - count
+        - averageScore
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

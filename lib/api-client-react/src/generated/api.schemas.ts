@@ -8,3 +8,152 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface Session {
+  id: number;
+  schoolType: string;
+  /** @nullable */
+  interviewMode: string | null;
+  /** @nullable */
+  timeLimitMinutes: number | null;
+  status: string;
+  totalQuestions: number;
+  answeredCount: number;
+  /** @nullable */
+  selfIntroText: string | null;
+  /** @nullable */
+  overallFeedback: string | null;
+  /** @nullable */
+  overallScore: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSessionBody {
+  /** 과학고 | 자사고 | 외고·국제고 */
+  schoolType: string;
+  /** Number of questions to select (default 10) */
+  questionCount?: number;
+}
+
+export interface Answer {
+  id: number;
+  questionId: number;
+  /** @nullable */
+  transcription: string | null;
+  /** @nullable */
+  feedback: string | null;
+  /** @nullable */
+  score: number | null;
+  createdAt: string;
+}
+
+export interface QuestionWithAnswer {
+  id: number;
+  sessionId: number;
+  text: string;
+  category: string;
+  difficulty: string;
+  orderIndex: number;
+  isPersonalized: boolean;
+  /** @nullable */
+  followupText: string | null;
+  answer: Answer | null;
+  createdAt: string;
+}
+
+export interface SessionDetail {
+  id: number;
+  schoolType: string;
+  /** @nullable */
+  interviewMode: string | null;
+  /** @nullable */
+  timeLimitMinutes: number | null;
+  status: string;
+  totalQuestions: number;
+  answeredCount: number;
+  /** @nullable */
+  selfIntroText: string | null;
+  /** @nullable */
+  overallFeedback: string | null;
+  /** @nullable */
+  overallScore: number | null;
+  createdAt: string;
+  updatedAt: string;
+  questions: QuestionWithAnswer[];
+}
+
+export interface SaveAnswerBody {
+  transcription: string;
+}
+
+export interface UploadDocumentBody {
+  /** Extracted text from 자기소개서 */
+  text: string;
+}
+
+export interface UploadDocumentResponse {
+  personalizedQuestions: number;
+  message: string;
+}
+
+export interface SpeakQuestionBody {
+  text: string;
+}
+
+export interface SpeakQuestionResponse {
+  /** Base64 encoded audio */
+  audio: string;
+}
+
+export interface BankQuestion {
+  id: number;
+  schoolType: string;
+  category: string;
+  difficulty: string;
+  text: string;
+}
+
+export interface QuestionFeedback {
+  questionId: number;
+  questionText: string;
+  /** @nullable */
+  transcription: string | null;
+  /** @nullable */
+  feedback: string | null;
+  /** @nullable */
+  score: number | null;
+}
+
+export interface FeedbackResult {
+  /** @nullable */
+  overallFeedback: string | null;
+  /** @nullable */
+  overallScore: number | null;
+  questionFeedbacks: QuestionFeedback[];
+}
+
+export interface SchoolTypeStat {
+  schoolType: string;
+  count: number;
+  /** @nullable */
+  averageScore: number | null;
+}
+
+export interface DashboardSummary {
+  totalSessions: number;
+  completedSessions: number;
+  totalQuestionsAnswered: number;
+  /** @nullable */
+  averageScore: number | null;
+  recentSessions: Session[];
+  schoolTypeBreakdown: SchoolTypeStat[];
+}
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export type GetQuestionBankParams = {
+  schoolType?: string;
+};

@@ -6,4 +6,21 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./answer";
+export * from "./bankQuestion";
+export * from "./createSessionBody";
+export * from "./dashboardSummary";
+export * from "./errorResponse";
+export * from "./feedbackResult";
+export * from "./getQuestionBankParams";
 export * from "./healthStatus";
+export * from "./questionFeedback";
+export * from "./questionWithAnswer";
+export * from "./saveAnswerBody";
+export * from "./schoolTypeStat";
+export * from "./session";
+export * from "./sessionDetail";
+export * from "./speakQuestionBody";
+export * from "./speakQuestionResponse";
+export * from "./uploadDocumentBody";
+export * from "./uploadDocumentResponse";
