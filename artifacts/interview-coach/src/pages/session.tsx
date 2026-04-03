@@ -8,13 +8,11 @@ import {
   useCompleteSession 
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
-import { Mic, Square, AlertCircle, Clock, Volume2 } from "lucide-react";
+import { Mic, Square, Clock, Volume2 } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 
 export default function Session() {
   const params = useParams();
@@ -28,10 +26,10 @@ export default function Session() {
   const [phase, setPhase] = useState<'playing_question' | 'recording_answer' | 'playing_followup' | 'recording_followup' | 'submitting'>('playing_question');
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
   const [timeLeft, setTimeLimit] = useState<number>(0);
-  const [followupText, setFollowupText] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const currentSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const timerRef = useRef<number | null>(null);
   
   const { isRecording, transcript, interimTranscript, startRecording, stopRecording, resetTranscript } = useSpeechRecognition();
@@ -73,7 +71,7 @@ export default function Session() {
       }, 1000);
     } else if (timeLeft <= 0 && session?.interviewMode === '유한 면접' && timerRef.current) {
       clearInterval(timerRef.current);
-      handleComplete(); // Auto complete when time runs out
+      handleComplete();
     }
 
     return () => {
@@ -83,15 +81,26 @@ export default function Session() {
 
   const currentQuestion = questions?.[currentIndex];
 
+  // Stop any currently playing audio, then play new audio
   const playAudio = async (base64Audio: string) => {
-    if (!audioContextRef.current) {
+    // Stop any existing playback first
+    if (currentSourceRef.current) {
+      try {
+        currentSourceRef.current.stop();
+      } catch {}
+      currentSourceRef.current = null;
+    }
+
+    if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
       audioContextRef.current = new AudioContext();
+    }
+    if (audioContextRef.current.state === 'suspended') {
+      await audioContextRef.current.resume();
     }
     
     const binaryString = window.atob(base64Audio);
-    const len = binaryString.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
       bytes[i] = binaryString.charCodeAt(i);
     }
     
@@ -99,14 +108,18 @@ export default function Session() {
     const source = audioContextRef.current.createBufferSource();
     source.buffer = audioBuffer;
     source.connect(audioContextRef.current.destination);
+    currentSourceRef.current = source;
     
     return new Promise<void>((resolve) => {
-      source.onended = () => resolve();
+      source.onended = () => {
+        currentSourceRef.current = null;
+        resolve();
+      };
       source.start();
     });
   };
 
-  // Flow control
+  // Flow control: play question audio when index changes
   useEffect(() => {
     if (!currentQuestion) return;
 
@@ -118,14 +131,11 @@ export default function Session() {
           data: { text: currentQuestion.text } 
         });
         await playAudio(res.audio);
-        
-        // Auto start recording after question plays
         setPhase('recording_answer');
         resetTranscript();
         startRecording();
       } catch (err) {
         console.error("Failed to play audio", err);
-        // Fallback to recording anyway
         setPhase('recording_answer');
         resetTranscript();
         startRecording();
@@ -137,47 +147,47 @@ export default function Session() {
     }
   }, [currentIndex, currentQuestion]);
 
-  const fetchFollowup = async (questionId: number) => {
+  // Fetch followup via SSE, collect full text silently, then speak it
+  const fetchAndSpeakFollowup = async (questionId: number): Promise<boolean> => {
     try {
       const response = await fetch(`/api/questions/${questionId}/followup`, {
         method: 'POST'
       });
       
-      if (!response.ok) throw new Error('Failed to fetch followup');
-      if (!response.body) throw new Error('No readable stream');
+      if (!response.ok || !response.body) return false;
       
       const reader = response.body.getReader();
       const decoder = new TextDecoder('utf-8');
-      let text = '';
+      let fullText = '';
       
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
         
         const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split('\n');
-        
-        for (const line of lines) {
+        for (const line of chunk.split('\n')) {
           if (line.startsWith('data: ')) {
-            const dataStr = line.slice(6);
-            if (dataStr === '[DONE]') break;
             try {
-              const parsed = JSON.parse(dataStr);
-              if (parsed.content) {
-                text += parsed.content;
-                setFollowupText(text);
-              }
-            } catch (e) {
-              console.error('Error parsing SSE json', e);
-            }
+              const parsed = JSON.parse(line.slice(6));
+              if (parsed.content) fullText += parsed.content;
+            } catch {}
           }
         }
       }
-      
-      return text;
+
+      if (!fullText.trim()) return false;
+
+      // Speak the complete followup text — no text shown on screen
+      setPhase('playing_followup');
+      const res = await speakQuestion.mutateAsync({
+        id: sessionId,
+        data: { text: fullText }
+      });
+      await playAudio(res.audio);
+      return true;
     } catch (error) {
-      console.error("Error fetching followup", error);
-      return null;
+      console.error("Error fetching/speaking followup", error);
+      return false;
     }
   };
 
@@ -194,27 +204,13 @@ export default function Session() {
           data: { transcription: transcript || "(답변을 인식하지 못했습니다)" }
         });
 
-        // Fetch follow up
-        setFollowupText('');
-        const followup = await fetchFollowup(currentQuestion.id);
+        const hadFollowup = await fetchAndSpeakFollowup(currentQuestion.id);
         
-        if (followup) {
-          setPhase('playing_followup');
-          try {
-            const res = await speakQuestion.mutateAsync({ 
-              id: sessionId, 
-              data: { text: followup } 
-            });
-            await playAudio(res.audio);
-          } catch (e) {
-            console.error("Failed to play followup audio", e);
-          }
-          
+        if (hadFollowup) {
           setPhase('recording_followup');
           resetTranscript();
           startRecording();
         } else {
-          // No followup, move to next question
           moveToNextQuestion();
         }
       } catch (err) {
@@ -229,7 +225,7 @@ export default function Session() {
       try {
         await saveAnswer.mutateAsync({
           id: currentQuestion.id,
-          data: { transcription: (transcript ? `[꼬리질문 답변] ${transcript}` : "(답변을 인식하지 못했습니다)") }
+          data: { transcription: transcript ? `[꼬리질문 답변] ${transcript}` : "(답변을 인식하지 못했습니다)" }
         });
       } catch (err) {
         console.error(err);
@@ -239,7 +235,6 @@ export default function Session() {
   };
 
   const moveToNextQuestion = () => {
-    setFollowupText(null);
     if (questions && currentIndex < questions.length - 1) {
       setCurrentIndex(prev => prev + 1);
       setPhase('playing_question');
@@ -250,6 +245,11 @@ export default function Session() {
 
   const handleComplete = async () => {
     try {
+      // Stop any playing audio
+      if (currentSourceRef.current) {
+        try { currentSourceRef.current.stop(); } catch {}
+        currentSourceRef.current = null;
+      }
       mediaStream?.getTracks().forEach(track => track.stop());
       await completeSession.mutateAsync({ id: sessionId });
       setLocation(`/results/${sessionId}`);
@@ -263,13 +263,15 @@ export default function Session() {
     return <div className="min-h-[100dvh] bg-background flex items-center justify-center">Loading...</div>;
   }
 
-  const progress = ((currentIndex) / questions.length) * 100;
+  const progress = (currentIndex / questions.length) * 100;
   
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
+
+  const isPlayingAudio = phase === 'playing_question' || phase === 'playing_followup';
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground flex flex-col fixed inset-0 overflow-hidden dark">
@@ -334,34 +336,24 @@ export default function Session() {
         </div>
 
         <div className="flex-1 flex flex-col items-center justify-center max-w-4xl mx-auto w-full px-6 gap-8">
-          
-          {/* Question Display */}
-          <div className="w-full space-y-6 text-center">
-            {phase === 'playing_question' && (
-              <div className="flex flex-col items-center gap-4 animate-pulse">
-                <Volume2 className="w-12 h-12 text-primary opacity-80" />
-                <div className="text-sm font-mono text-muted-foreground">질문 음성 출력 중...</div>
-              </div>
-            )}
 
-            {followupText && (
-              <div className="mt-8 p-6 bg-secondary/30 border border-primary/20 rounded-xl text-left animate-in fade-in slide-in-from-top-4">
-                <div className="text-xs font-bold text-primary mb-2 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4" /> 꼬리질문
-                </div>
-                <div className="text-xl font-medium leading-relaxed">
-                  {followupText}
-                </div>
+          {/* Status indicator — audio playing */}
+          {isPlayingAudio && (
+            <div className="flex flex-col items-center gap-4 animate-pulse">
+              <Volume2 className="w-12 h-12 text-primary opacity-80" />
+              <div className="text-sm font-mono text-muted-foreground">
+                {phase === 'playing_followup' ? '꼬리질문 음성 출력 중...' : '질문 음성 출력 중...'}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Transcript Display */}
           <div className="w-full min-h-[120px] p-6 bg-card/40 border border-border/50 rounded-xl">
             {(phase === 'recording_answer' || phase === 'recording_followup') ? (
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-xs font-mono text-red-400 mb-2">
-                  <Mic className="w-4 h-4 animate-pulse" /> 사용자 답변 인식 중
+                  <Mic className="w-4 h-4 animate-pulse" />
+                  {phase === 'recording_followup' ? '꼬리질문 답변 인식 중' : '답변 인식 중'}
                 </div>
                 <p className="text-lg leading-relaxed text-foreground/90 font-medium min-h-[2.5rem]">
                   {transcript}
@@ -371,11 +363,11 @@ export default function Session() {
               </div>
             ) : phase === 'submitting' ? (
               <div className="flex items-center justify-center h-full text-muted-foreground font-mono text-sm animate-pulse">
-                답변 처리 중...
+                처리 중...
               </div>
             ) : (
               <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-                질문을 듣고 있습니다...
+                {isPlayingAudio ? '음성을 듣고 있습니다...' : '대기 중...'}
               </div>
             )}
           </div>
