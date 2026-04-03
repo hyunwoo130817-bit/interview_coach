@@ -52,9 +52,10 @@ export default function Session() {
       .catch(console.error);
 
     return () => {
-      if (mediaStream) {
-        mediaStream.getTracks().forEach(track => track.stop());
-      }
+      setMediaStream(prev => {
+        prev?.getTracks().forEach(track => track.stop());
+        return null;
+      });
     };
   }, []);
 
@@ -249,9 +250,7 @@ export default function Session() {
 
   const handleComplete = async () => {
     try {
-      if (mediaStream) {
-        mediaStream.getTracks().forEach(track => track.stop());
-      }
+      mediaStream?.getTracks().forEach(track => track.stop());
       await completeSession.mutateAsync({ id: sessionId });
       setLocation(`/results/${sessionId}`);
     } catch (err) {
@@ -319,11 +318,11 @@ export default function Session() {
       <main className="flex-1 relative flex flex-col">
         {/* Camera feed inset */}
         <div className="absolute top-6 right-6 w-64 aspect-video bg-black rounded-lg overflow-hidden border-2 border-border shadow-2xl z-20">
-          <video 
-            ref={videoRef} 
-            autoPlay 
-            playsInline 
-            muted 
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
             className="w-full h-full object-cover transform -scale-x-100"
           />
           {isRecording && (
@@ -344,10 +343,6 @@ export default function Session() {
                 <div className="text-sm font-mono text-muted-foreground">질문 음성 출력 중...</div>
               </div>
             )}
-            
-            <h2 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight">
-              {currentQuestion?.text}
-            </h2>
 
             {followupText && (
               <div className="mt-8 p-6 bg-secondary/30 border border-primary/20 rounded-xl text-left animate-in fade-in slide-in-from-top-4">
